@@ -1,0 +1,63 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.107'
+}
+
+group = 'com.tickaccelerator'
+version = project.mod_version
+
+base {
+    archivesName = 'tick-accelerator'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'MinecraftForge'
+        url = uri('https://maven.minecraftforge.net/')
+    }
+    maven {
+        name = 'NeoForged CDN (fallback)'
+        url = uri('https://neoforged.forgecdn.net/releases/')
+    }
+}
+
+dependencies {
+    // Optional AE2 integration. Compile against the public API only; nothing is bundled into the mod jar.
+    compileOnly("org.appliedenergistics:appliedenergistics2:${project.ae2_version}:api") {
+        transitive = false
+    }
+}
+
+neoForge {
+    version = project.neo_version
+
+    runs {
+        client {
+            client()
+            gameDirectory.set(file('run/client'))
+        }
+        server {
+            server()
+            gameDirectory.set(file('run/server'))
+            programArgument('nogui')
+        }
+    }
+
+    mods {
+        tickaccelerator {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+
+tasks.withType(ProcessResources).configureEach {
+    filteringCharset = 'UTF-8'
+}

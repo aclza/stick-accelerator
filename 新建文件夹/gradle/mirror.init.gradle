@@ -1,0 +1,43 @@
+// Local build helper for networks where maven.neoforged.net / repo1.maven.org are slow or blocked.
+// NeoForged publishes official CDN mirrors of its Maven repositories, and Aliyun mirrors Maven Central.
+// Usage: gradle --init-script gradle/mirror.init.gradle <tasks>
+
+def mirrors = [
+        'https://maven.neoforged.net/releases/'  : 'https://neoforged.forgecdn.net/releases/',
+        'https://maven.neoforged.net/mojang-meta/': 'https://neoforged.forgecdn.net/mojang-meta/',
+        'https://repo1.maven.org/maven2/'        : 'https://maven.aliyun.com/repository/central/',
+        'https://repo.maven.apache.org/maven2/'  : 'https://maven.aliyun.com/repository/central/'
+]
+
+def rewrite = { repositories ->
+    repositories.all { repository ->
+        if (repository instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
+            def current = repository.url.toString()
+            for (entry in mirrors.entrySet()) {
+                if (current.startsWith(entry.key)) {
+                    repository.url = java.net.URI.create(entry.value)
+                    break
+                }
+            }
+            // The 35 MB JST bundle is also published to Maven Central. Let Aliyun serve it (and ECJ)
+            // instead of streaming it from the CDN, which tends to stall on this network.
+            if (repository.url.toString() == 'https://neoforged.forgecdn.net/releases/') {
+                repository.content { content ->
+                    content.excludeGroup('net.neoforged.jst')
+                    content.excludeGroup('org.eclipse.jdt')
+                }
+            }
+        }
+    }
+}
+
+gradle.settingsEvaluated { settings ->
+    rewrite(settings.pluginManagement.repositories)
+    rewrite(settings.dependencyResolutionManagement.repositories)
+    rewrite(settings.buildscript.repositories)
+}
+
+gradle.beforeProject { project ->
+    rewrite(project.buildscript.repositories)
+    rewrite(project.repositories)
+}
